@@ -6,7 +6,8 @@ GPU Indicator shows the power state of an NVIDIA GeForce RTX 4050 Laptop GPU in 
 
 ## Everyday use
 
-[Build the executable](#build-and-diagnostics) and run **bin\GPUIndicator.exe**. This is the only file you need to keep with you.
+[Download GPUIndicator.exe](https://github.com/MadhavMendpara/nvgpuindicator/releases/latest/download/GPUIndicator.exe) and run it directly on Windows x64. No installation is needed. The [latest release](https://github.com/MadhavMendpara/nvgpuindicator/releases/latest) includes a SHA-256 checksum for the unsigned executable.
+
 If Windows puts the GPU icon under **^** in the taskbar, drag it next to the clock so you can see it without hovering.
 
 ![Enlarged tray icons for powered on, sleeping, disconnected and unavailable](docs/indicators.png)
@@ -54,3 +55,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -CheckTray
 Only the optional comparison loads nvapi64.dll. It uses the private coprocessor query described by
 [LLT's NvAPIWrapper](https://github.com/LenovoLegionToolkit-Team/NvAPIWrapper/tree/e6758b9a8194e5d5b65fca7190d3a0c1cab657b1/NvAPIWrapper/Native/GPU/Structures).
 Driver support varies and this query could itself affect sleep. Raw values 0 and 2 correspond to Toolkit's powered-off states. Values 1 and 3 indicate power on. A negative result means the comparison was unavailable.
+
+## Contributing and releases
+
+Open a pull request against `main`. Keep it up to date, resolve review conversations and wait for **Windows x64 build and tests** to pass. Use squash or rebase to merge.
+
+Each successful push to `main` publishes the Windows executable and `SHA256SUMS.txt`. Tags use `v0.1.<workflow run number>`, so pull request checks can leave gaps in the numbering.

@@ -1,0 +1,79 @@
+name: Windows build and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows x64 build and tests
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Zig 0.14.1
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'zig.zip'
+          $url = 'https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip'
+          curl.exe --fail --location --retry 3 --output $archive $url
+          if ($LASTEXITCODE -ne 0) { throw 'Zig download failed' }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '554f5378228923ffd558eac35e21af020c73789d87afeabf4bfd16f2e6feed2c') {
+            throw 'Unexpected Zig archive checksum'
+          }
+          tar.exe -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw 'Zig extraction failed' }
+          Join-Path $env:RUNNER_TEMP 'zig-x86_64-windows-0.14.1' >> $env:GITHUB_PATH
+
+      - name: Test GPU states and compile the tray app
+        shell: pwsh
+        run: ./build.ps1 -Tests
+
+      - name: Save the tested build
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: bin/GPUIndicator.exe
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
+  release:
+    name: Publish Windows release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+
+      - name: Publish portable executable and SHA-256 checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v0.1.${{ github.run_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' | grep -qx false; then
+            echo "Release $TAG already exists."
+            exit 0
+          fi
+          sha256sum GPUIndicator.exe > SHA256SUMS.txt
+          gh release create "$TAG" GPUIndicator.exe SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "GPU Indicator $TAG" \
+            --notes "Portable Windows x64 build for the RTX 4050 Laptop GPU. Download GPUIndicator.exe and run it directly." \
+            --generate-notes
