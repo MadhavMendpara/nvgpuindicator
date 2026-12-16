@@ -23,15 +23,16 @@ jobs:
         shell: pwsh
         run: |
           $archive = Join-Path $env:RUNNER_TEMP 'zig.zip'
-          $url = 'https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip'
-          curl.exe --fail --location --retry 3 --output $archive $url
+          # The Windows wheel contains the standalone compiler and its libraries.
+          $url = 'https://files.pythonhosted.org/packages/9d/53/b15661c6f4442c0e1ec1223c17f7a47e5cc108cb171bbdadbc675479582d/ziglang-0.14.1-py3-none-win_amd64.whl'
+          curl.exe --fail --location --max-time 90 --retry 2 --output $archive $url
           if ($LASTEXITCODE -ne 0) { throw 'Zig download failed' }
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '554f5378228923ffd558eac35e21af020c73789d87afeabf4bfd16f2e6feed2c') {
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'e4f7e089a44d5ce34181853a90cdb8456e63c6640f5d44b844a117055326c375') {
             throw 'Unexpected Zig archive checksum'
           }
-          tar.exe -xf $archive -C $env:RUNNER_TEMP
+          tar.exe -xf $archive -C $env:RUNNER_TEMP ziglang
           if ($LASTEXITCODE -ne 0) { throw 'Zig extraction failed' }
-          Join-Path $env:RUNNER_TEMP 'zig-x86_64-windows-0.14.1' >> $env:GITHUB_PATH
+          Join-Path $env:RUNNER_TEMP 'ziglang' >> $env:GITHUB_PATH
 
       - name: Test GPU states and compile the tray app
         shell: pwsh
@@ -68,7 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "$TAG" --json isDraft --jq '.isDraft' | grep -qx false; then
+          if gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx false; then
             echo "Release $TAG already exists."
             exit 0
           fi
